@@ -2,8 +2,12 @@
 
 Векторная фрактальная реактивная камера сгорания. Лаборатория **61Zero**.
 
-![Status](https://shields.io)
-![License](https://shields.io)
+[![DOI](https://zenodo.org)](https://doi.org/10.5281/zenodo.25605188)
+[![Boosty](https://shields.io)](https://boosty.to)
+[![Live Simulator](https://shields.io)](https://github.io)
+
+> **Поддержка лаборатории 61Zero и разработка под ТЗ заказчика:** [Boosty — открытый релиз Tech-005 и R&D-контур](https://boosty.to) (расчёты, CAD STEP/STL, электроника ESP32 под ваши требования).
+
 
 ## 0. Назначение документа
 
