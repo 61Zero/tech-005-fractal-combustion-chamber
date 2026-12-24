@@ -3,67 +3,295 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ФРКС-1000 — одноэкранный пульт (61Zero)</title>
+<title>ФРКС-1000 v1.0 — Инженерный испытательный стенд (61Zero)</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;padding:8px;background:#0a0a0a;color:#ddd;font-family:monospace;height:100vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
-  h1{font-size:13px;color:#ff9800;margin:0;text-align:center}
-  canvas{width:100%;height:34vh;background:#000;border:1px solid #2a2a2a;border-radius:4px;display:block}
-  #st{text-align:center;font-weight:bold;font-size:12px;padding:4px;background:#141414;border-radius:4px;color:#888}
-  .bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-  .box{background:#141414;border:1px solid #2a2a2a;padding:6px;text-align:center;border-radius:4px}
-  .l{font-size:9px;color:#777;display:block}
-  .v{font-size:14px;color:#0f0;font-weight:bold}
-  .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-  button{background:#222;color:#fff;border:1px solid #444;padding:10px 4px;font-family:inherit;font-size:11px;border-radius:4px;cursor:pointer}
-  button.on{background:#ff9800;color:#000;font-weight:bold}
-  button.stop{grid-column:span 3;background:#700;border-color:#f00;font-weight:bold;padding:12px}
+  body{margin:0;padding:8px;background:#06080b;color:#cfd8dc;font-family:Consolas,Monaco,monospace;font-size:11px}
+  .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #232d3b;padding-bottom:6px;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+  .hdr h1{margin:0;font-size:13px;color:#ff9800;letter-spacing:1px}
+  .st-pill{padding:3px 8px;border-radius:3px;font-weight:bold;font-size:10px;border:1px solid #2e3b4e;background:#10161f;color:#00e676}
+  .st-pill.warn{border-color:#ffab00;color:#ffab00;background:#261c05}
+  .st-pill.crit{border-color:#ff1744;color:#ff1744;background:#29060c}
+  .grid{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;max-width:1560px;margin:0 auto}
+  @media(max-width:950px){.grid{grid-template-columns:1fr}}
+  .pnl{background:#0c1016;border:1px solid #1c2530;border-radius:4px;padding:8px;margin-bottom:8px}
+  .pnl h2{margin:0 0 6px 0;font-size:10px;color:#ff9800;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #1c2530;padding-bottom:3px;display:flex;justify-content:space-between}
+  .row{display:flex;justify-content:space-between;margin:3px 0}
+  .lbl{color:#78909c}.val{color:#00e676;font-weight:bold}
+  .val.warn{color:#ffab00}.val.crit{color:#ff1744}
+  input[type=range]{width:100%;accent-color:#ff9800;margin:2px 0 6px 0}
+  select{background:#121822;color:#eceff1;border:1px solid #2c3849;padding:3px 5px;font-family:inherit;font-size:10px;border-radius:2px}
+  canvas{display:block;width:100%;background:#030507;border:1px solid #19222d;border-radius:3px}
+  .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}
+  button{background:#151d28;color:#cfd8dc;border:1px solid #2a3748;padding:6px 4px;font-family:inherit;font-size:10px;border-radius:3px;cursor:pointer}
+  button.on{background:#ff9800;color:#000;border-color:#ff9800;font-weight:bold}
+  button.stop{grid-column:span 3;background:#5c0000;border-color:#ff1744;color:#fff;font-weight:bold;padding:9px;margin-top:4px}
+  button.act{width:100%;margin-top:5px;background:#0d2418;border-color:#00c853;color:#00e676;font-weight:bold}
+  .sec-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:5px}
+  .sec{background:#111720;border:1px solid #222d3c;padding:4px 2px;text-align:center;border-radius:2px;font-size:9px}
+  .sec.hi{border-color:#ff9800;background:#2b1b05;color:#ffab00;font-weight:bold}
+  .sec.bad{border-color:#ff1744;background:#2b070d;color:#ff5252}
+  .log{background:#030507;border:1px solid #19222d;padding:5px;height:74px;overflow-y:auto;font-size:9.5px;color:#80cbc4;line-height:1.35}
 </style>
 </head>
 <body>
-<h1>ФРКС-1000 // ПУЛЬТ СТЕНДА (61ZERO)</h1>
-<canvas id="c" width="600" height="220"></canvas>
-<div id="st">ОЖИДАНИЕ ЗАПУСКА</div>
-<div class="bar">
-  <div class="box"><span class="l">ТЯГА</span><span class="v" id="f">0 Н</span></div>
-  <div class="box"><span class="l">T СТЕНКИ</span><span class="v" id="t">25 °C</span></div>
-  <div class="box"><span class="l">ВЕКТОР ОВТ</span><span class="v" id="a">0°</span></div>
+<div class="hdr">
+  <h1>61ZERO // СТЕНД ФРКС-1000 v1.0 (ИНЖЕНЕРНЫЙ КОНТУР)</h1>
+  <div class="st-pill" id="sys-pill">ГОТОВНОСТЬ // ШИНА 27.4 В</div>
 </div>
-<div class="btns">
-  <button id="b1" onclick="tog(0)">1. Свеча</button>
-  <button id="b2" onclick="tog(1)">2. Форкамера</button>
-  <button id="b3" onclick="tog(2)">3. Основной</button>
-  <button onclick="ovt(-15)">ОВТ -15°</button>
-  <button onclick="ovt(0)">ОВТ 0°</button>
-  <button onclick="ovt(15)">ОВТ +15°</button>
-  <button class="stop" onclick="stp()">СТОП-ОГОНЬ (АЗОТ N2 55 БАР)</button>
+<div class="grid">
+  <div>
+    <div class="pnl">
+      <h2><span>1. Магистрали и РУД</span><span>Pc_nom = 25 бар</span></h2>
+      <div class="row"><span class="lbl">Топливо / Сплав:</span>
+        <span>
+          <select id="sel-fuel"><option value="ch4">CH₄ (2950K)</option><option value="ker">ТС-1 (2820K)</option><option value="eth">Этанол (2700K)</option></select>
+          <select id="sel-mat"><option value="cucrzr">CuCrZr (320)</option><option value="grcop">GRCop-42 (310)</option><option value="inc">Inconel (17)</option></select>
+        </span>
+      </div>
+      <div class="row"><span class="lbl">Окислитель O₂ (кг/с):</span><span class="val" id="v-ox">0.300</span></div>
+      <input type="range" id="sl-ox" min="0" max="0.40" step="0.005" value="0.300">
+      <div class="row"><span class="lbl">Горючее (кг/с):</span><span class="val" id="v-fu">0.095</span></div>
+      <input type="range" id="sl-fu" min="0" max="0.18" step="0.002" value="0.095">
+      <div class="row"><span class="lbl">Соотношение O/F / Полнота φ:</span><span class="val" id="v-of">3.16 / 98.5%</span></div>
+      <div class="row"><span class="lbl">Перепад форсунок ΔP / Pc:</span><span class="val" id="v-dp">0.0 %</span></div>
+      <div class="row"><span class="lbl">Диоды Теслы (обратный запор):</span><span class="val" id="v-tesla">ОЖИДАНИЕ</span></div>
+    </div>
+    <div class="pnl">
+      <h2><span>2. УЗИ и Импеданс TPMS Gyroid</span><span>TECH-001/005</span></h2>
+      <canvas id="cv-nyq" width="380" height="115"></canvas>
+      <div class="sec-grid" id="sec-boxes">
+        <div class="sec">S1<br>100%</div><div class="sec">S2<br>100%</div><div class="sec">S3<br>100%</div>
+        <div class="sec">S4<br>100%</div><div class="sec">S5<br>100%</div><div class="sec">S6<br>100%</div>
+      </div>
+      <button class="act" onclick="runImpedanceScan()">⚡ ПРОЗВОНКА КАНАЛОВ (УЗИ + ИМПЕДАНС Z)</button>
+    </div>
+  </div>
+  <div>
+    <div class="pnl">
+      <h2><span>3. Осциллограф камеры: Pc(t) и T_wall(t)</span><span id="osc-info">50 Гц</span></h2>
+      <canvas id="cv-osc" width="520" height="175"></canvas>
+      <div class="row" style="margin-top:5px"><span class="lbl">Давление Pc (триада 2/3):</span><span class="val" id="t-pc">0.00 бар</span></div>
+      <div class="row"><span class="lbl">Тяга F / Удельный импульс Isp:</span><span class="val" id="t-f">0.0 Н / 0.0 с</span></div>
+      <div class="row"><span class="lbl">Поток Бартца q_max / T стенки:</span><span class="val" id="t-q">0.0 МВт/м² / 25 °C</span></div>
+      <div class="row"><span class="lbl">Запас до плавления стенки:</span><span class="val" id="t-mrg">1075 °C</span></div>
+    </div>
+    <div class="pnl">
+      <h2><span>4. Вектор тяги (ОВТ 6 секторов)</span><span id="ovt-txt">0.0° | 0.000 кг/с</span></h2>
+      <input type="range" id="sl-ovt" min="-15" max="15" step="0.5" value="0">
+      <div class="row"><span class="lbl">Боковая сила Fy / Потери тяги:</span><span class="val" id="t-fy">0.0 Н / 0.0%</span></div>
+    </div>
+  </div>
+  <div>
+    <div class="pnl">
+      <h2><span>5. Энергоблок и R&D-контур</span><span>380В / 27.4В</span></h2>
+      <div class="row"><span class="lbl">Шина клапанов / Ток нагрузки:</span><span class="val" id="e-dc">27.4 В / 1.4 А</span></div>
+      <div class="row"><span class="lbl">СВЧ-стабилизация 2.45 ГГц (кВт):</span><span class="val" id="v-mw">0.0 кВт</span></div>
+      <input type="range" id="sl-mw" min="0" max="15" step="0.5" value="0">
+      <div class="row"><span class="lbl">Ток СВЧ (380 В) / Катушки 6×:</span><span class="val" id="e-ac">0.0 А / 0.0 А (0.00 Тл)</span></div>
+      <div class="row"><span class="lbl">Ионизация (Саха, честный расчёт):</span><span class="val" id="e-saha">1.1e-10 (ХПУ-П отклонён)</span></div>
+    </div>
+    <div class="pnl">
+      <h2><span>6. Циклограмма пуска и защита</span><span>&lt;15 мс</span></h2>
+      <div class="btns">
+        <button id="b0" onclick="tog(0)">1. СВЕЧА</button>
+        <button id="b1" onclick="tog(1)">2. ФОРКАМЕРА</button>
+        <button id="b2" onclick="tog(2)">3. ГЛАВНЫЙ</button>
+      </div>
+      <button class="stop" id="bstp" onclick="stp()">СТОП-ОГОНЬ (ПРОДУВКА N₂ 55 БАР)</button>
+      <button class="act" onclick="openTruth()">✓ ВЕРИФИЦИРОВАТЬ В МОДУЛЕ ПРАВДЫ ↗</button>
+    </div>
+    <div class="pnl">
+      <h2><span>7. Чёрный ящик (Телеметрия)</span><span>LIVE</span></h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
 </div>
 <script>
-let ig=[0,0,0],ang=0,stpF=0;
-function tog(n){if(stpF)return;ig[n]^=1;document.getElementById('b'+(n+1)).className=ig[n]?'on':'';draw();}
-function ovt(d){ang=d;draw();}
-function stp(){stpF^=1;if(stpF){ig=[0,0,0];[1,2,3].forEach(x=>document.getElementById('b'+x).className='');}draw();}
-function draw(){
-  const run=ig[2]&&!stpF,part=(ig[0]||ig[1])&&!stpF&&!run;
-  const th=run?Math.round(1000*(1-Math.abs(ang)*0.002)):(part?100:0);
-  document.getElementById('f').textContent=th+' Н';
-  document.getElementById('t').textContent=(run?580:(part?220:25))+' °C';
-  document.getElementById('a').textContent=ang+'°';
-  const s=document.getElementById('st');
-  s.textContent=stpF?'АВАРИЙНЫЙ СТОП-ОГОНЬ':(run?'ШТАТНЫЙ РЕЖИМ — 1000 Н':(part?'РОЗЖИГ ФОРКАМЕРЫ':'ОЖИДАНИЕ ЗАПУСКА'));
-  s.style.color=stpF?'#f44':(run?'#0f0':'#fa0');
-  const cv=document.getElementById('c'),x=cv.getContext('2d');
-  x.fillStyle='#000';x.fillRect(0,0,600,220);
-  x.strokeStyle='#c73';x.lineWidth=4;
-  x.beginPath();x.moveTo(50,60);x.lineTo(200,60);x.lineTo(240,85);x.lineTo(320,50);x.stroke();
-  x.beginPath();x.moveTo(50,160);x.lineTo(200,160);x.lineTo(240,135);x.lineTo(320,170);x.stroke();
-  if(run||part){
-    x.fillStyle=run?'rgba(60,150,255,0.85)':'rgba(255,150,0,0.5)';
-    x.beginPath();x.moveTo(60,110);x.lineTo(200,64);x.lineTo(240,88);x.lineTo(320,54);
-    x.lineTo(560,110+ang*3);x.lineTo(320,166);x.lineTo(240,132);x.lineTo(200,156);x.fill();
+const FUELS = {
+  ch4: { name:'CH₄', Tc:2950, cstar:1780, ofOpt:3.3, hg:1.1e4 },
+  ker: { name:'ТС-1', Tc:2820, cstar:1720, ofOpt:2.4, hg:1.05e4 },
+  eth: { name:'Этанол', Tc:2700, cstar:1660, ofOpt:1.8, hg:8500 }
+};
+const MATS = {
+  cucrzr: { name:'CuCrZr', k:320, melt:1100 },
+  grcop:  { name:'GRCop-42', k:310, melt:1350 },
+  inc:    { name:'Inconel', k:17, melt:1330 }
+};
+const st = {
+  ign:[0,0,0], stop:0, pc:0, tw:25, vib:0,
+  histPc:Array(90).fill(0), histTw:Array(90).fill(25),
+  secHealth:[100,100,100,100,100,100], t:0
+};
+
+function addLog(msg, isWarn) {
+  const el = document.getElementById('log');
+  const ts = (st.t).toFixed(1).padStart(5, '0');
+  const col = isWarn ? '#ffab00' : '#80cbc4';
+  el.innerHTML = `<div style="color:${col}">[${ts}с] ${msg}</div>` + el.innerHTML;
+  if (el.children.length > 25) el.removeChild(el.lastChild);
+}
+
+function tog(i) {
+  if (st.stop) return;
+  if (i === 2 && !st.ign[1]) {
+    addLog('БЛОКИРОВКА: нет подтверждения факела форкамеры!', true);
+    return;
+  }
+  st.ign[i] ^= 1;
+  if (!st.ign[1]) st.ign[2] = 0;
+  [0,1,2].forEach(k => document.getElementById('b'+k).className = st.ign[k] ? 'on' : '');
+  const names = ['Свеча зажигания', 'Выносная форкамера', 'Главный клапан подачи'];
+  addLog(`${names[i]}: ${st.ign[i] ? 'ВКЛ' : 'ВЫКЛ'}`);
+}
+
+function stp() {
+  st.stop ^= 1;
+  if (st.stop) {
+    st.ign =;
+    [0,1,2].forEach(k => document.getElementById('b'+k).className = '');
+    document.getElementById('bstp').textContent = 'СБРОС СТОП-ОГОНЬ (ПРОДУВКА OK)';
+    addLog('АВАРИЙНЫЙ СТОП-ОГОНЬ: отсечка + ударная продувка N₂ 55 бар!', true);
+  } else {
+    document.getElementById('bstp').textContent = 'СТОП-ОГОНЬ (ПРОДУВКА N₂ 55 БАР)';
+    addLog('Контур Стоп-огонь сброшен. Готовность.');
   }
 }
-draw();
+
+function runImpedanceScan() {
+  const wear = st.tw > 600 ? Math.round((st.tw - 580) * 0.18) : 0;
+  st.secHealth = st.secHealth.map((_, idx) => Math.max(45, 100 - wear - (idx === 2 && st.tw > 640 ? 16 : 0)));
+  const boxes = document.querySelectorAll('#sec-boxes .sec');
+  st.secHealth.forEach((h, i) => {
+    boxes[i].innerHTML = `S${i+1}<br>${h}%`;
+    boxes[i].className = h < 80 ? 'sec bad' : (h < 95 ? 'sec hi' : 'sec');
+  });
+  drawNyquist();
+  addLog(`УЗИ/Импеданс TPMS Gyroid: мин. проводимость ${Math.min(...st.secHealth)}%`);
+}
+
+function drawNyquist() {
+  const cv = document.getElementById('cv-nyq'), x = cv.getContext('2d');
+  x.fillStyle = '#030507'; x.fillRect(0,0,380,115);
+  x.strokeStyle = '#15202b'; x.lineWidth = 1;
+  for(let gx=30; gx<380; gx+=40){ x.beginPath(); x.moveTo(gx,0); x.lineTo(gx,115); x.stroke(); }
+  for(let gy=20; gy<115; gy+=25){ x.beginPath(); x.moveTo(0,gy); x.lineTo(380,gy); x.stroke(); }
+  const minH = Math.min(...st.secHealth);
+  const shift = (100 - minH) * 1.6;
+  x.strokeStyle = minH < 80 ? '#ff1744' : '#00e676'; x.lineWidth = 2;
+  x.beginPath();
+  for(let a=0; a<=Math.PI; a+=0.1) {
+    const rx = 60 + shift + 85 * (1 - Math.cos(a));
+    const ry = 98 - 68 * Math.sin(a) * (minH / 100);
+    a === 0 ? x.moveTo(rx, ry) : x.lineTo(rx, ry);
+  }
+  x.stroke();
+  x.fillStyle = '#78909c'; x.font = '9px monospace';
+  x.fillText(`Re(Z) мОм | Сдвиг: +${shift.toFixed(1)} мОм`, 8, 12);
+}
+
+function openTruth() {
+  window.open(`../tools/multi_adapter.html?mode=temperature&value=${Math.round(st.tw)}&unit=C&material=cucrzr`, '_blank');
+}
+
+function step() {
+  st.t += 0.1;
+  const f = FUELS[document.getElementById('sel-fuel').value];
+  const m = MATS[document.getElementById('sel-mat').value];
+  const mox = +document.getElementById('sl-ox').value;
+  const mfu = +document.getElementById('sl-f').value;
+  const ovt = +document.getElementById('sl-ovt').value;
+  const mw  = +document.getElementById('sl-mw').value;
+
+  document.getElementById('v-ox').textContent = mox.toFixed(3);
+  document.getElementById('v-fu').textContent = mfu.toFixed(3);
+  document.getElementById('v-mw').textContent = mw.toFixed(1) + ' кВт';
+
+  const of = mfu > 0.001 ? mox / mfu : 0;
+  const eff = mfu > 0.001 ? Math.max(0.5, 1 - 0.18 * Math.abs(of - f.ofOpt) + (mw > 0 ? 0.015 : 0)) : 0;
+  document.getElementById('v-of').textContent = `${of.toFixed(2)} / ${(eff*100).toFixed(1)}%`;
+
+  const run = st.ign[2] && !st.stop, part = st.ign[1] && !st.stop && !run;
+  const mdot = run ? (mox + mfu) : (part ? 0.04 : 0);
+  const At = 280.7e-6;
+  const pcTarget = (mdot * f.cstar * eff / At) / 1e5;
+
+  const dpPct = pcTarget > 0.5 ? Math.min(45, (32 - pcTarget) / pcTarget * 100) : 0;
+  const chug = run && dpPct < 15 ? (15 - dpPct) * 0.25 : 0;
+  st.vib = chug * Math.sin(st.t * 42);
+  st.pc += (pcTarget - st.pc) * 0.35;
+  const pcNow = Math.max(0, st.pc + st.vib);
+
+  const qMw = run ? (f.hg * (f.Tc * eff - st.tw - 273) / 1e6) : (part ? 3.2 : 0);
+  const cool = mfu > 0.01 ? (mfu / 0.095) * (m.k / 320) : 0.15;
+  const twTarget = run ? (25 + (qMw * 25.5) / Math.max(0.25, cool)) : (part ? 180 : 25);
+  st.tw += (twTarget - st.tw) * 0.12;
+
+  const thrust = pcNow * 1e5 * At * 1.425 * (1 - Math.abs(ovt) * 0.0022);
+  const isp = mdot > 0.005 ? thrust / (mdot * 9.80665) : 0;
+  const fy = thrust * Math.sin(ovt * Math.PI / 180);
+
+  document.getElementById('v-dp').textContent = `${dpPct.toFixed(1)} %`;
+  document.getElementById('v-tesla').textContent = pcNow > 2 ? (dpPct >= 30 ? 'ЗАПЕРТ (ΔP≥30%)' : 'РАБОЧИЙ') : 'ОЖИДАНИЕ';
+  document.getElementById('t-pc').textContent = `${pcNow.toFixed(2)} бар`;
+  document.getElementById('t-f').textContent = `${thrust.toFixed(1)} Н / ${isp.toFixed(1)} с`;
+
+  const tqEl = document.getElementById('t-q'), tmEl = document.getElementById('t-mrg');
+  tqEl.textContent = `${Math.max(0,qMw).toFixed(1)} МВт/м² / ${st.tw.toFixed(0)} °C`;
+  const mrg = m.melt - st.tw;
+  tmEl.textContent = `${mrg.toFixed(0)} °C`;
+  tqEl.className = mrg <= 0 ? 'val crit' : (st.tw > 600 ? 'val warn' : 'val');
+  tmEl.className = tqEl.className;
+
+  document.getElementById('ovt-txt').textContent = `${ovt.toFixed(1)}° | ${(Math.abs(ovt)/15 * 0.04 * mdot).toFixed(4)} кг/с`;
+  document.getElementById('t-fy').textContent = `${fy.toFixed(1)} Н / ${(Math.abs(ovt)*0.22).toFixed(1)}%`;
+
+  const dcAmp = 1.4 + (run ? 3.2 : 0) + (Math.abs(ovt) > 0 ? 1.1 : 0);
+  const mwAmp = (mw * 1000) / (380 * 1.73 * 0.85);
+  const coilAmp = mw > 0 ? 18.5 : 0;
+  document.getElementById('e-dc').textContent = `27.4 В / ${dcAmp.toFixed(1)} А`;
+  document.getElementById('e-ac').textContent = `${mwAmp.toFixed(1)} А / ${coilAmp.toFixed(1)} А (${mw>0?'0.15':'0.00'} Тл)`;
+
+  const pill = document.getElementById('sys-pill');
+  if (st.stop) { pill.className='st-pill crit'; pill.textContent='АВАРИЯ // ПРОДУВКА N₂ 55 БАР'; }
+  else if (mrg <= 0) { pill.className='st-pill crit'; pill.textContent='ПРОГАР СТЕНКИ ('+m.name+')!'; }
+  else if (chug > 0.5 || st.tw > 600) { pill.className='st-pill warn'; pill.textContent='ПРЕДУПРЕЖДЕНИЕ РЕЖИМА'; }
+  else if (run) { pill.className='st-pill'; pill.textContent=`НОМИНАЛ // ${thrust.toFixed(0)} Н (${pcNow.toFixed(1)} бар)`; }
+  else { pill.className='st-pill'; pill.textContent='ГОТОВНОСТЬ // ШИНА 27.4 В'; }
+
+  st.histPc.push(pcNow); st.histPc.shift();
+  st.histTw.push(st.tw); st.histTw.shift();
+  drawOsc();
+}
+
+function drawOsc() {
+  const cv = document.getElementById('cv-osc'), x = cv.getContext('2d');
+  x.fillStyle = '#030507'; x.fillRect(0,0,520,175);
+  x.strokeStyle = '#141e28'; x.lineWidth = 1;
+  for(let gx=0; gx<520; gx+=52){ x.beginPath(); x.moveTo(gx,0); x.lineTo(gx,175); x.stroke(); }
+  for(let gy=0; gy<175; gy+=35){ x.beginPath(); x.moveTo(0,gy); x.lineTo(520,gy); x.stroke(); }
+
+  x.strokeStyle = '#00e676'; x.lineWidth = 2; x.beginPath();
+  st.histPc.forEach((v, i) => {
+    const px = i * (520 / 89), py = 165 - Math.min(155, (v / 35) * 155);
+    i === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
+  });
+  x.stroke();
+
+  x.strokeStyle = '#ff9800'; x.lineWidth = 2; x.beginPath();
+  st.histTw.forEach((v, i) => {
+    const px = i * (520 / 89), py = 165 - Math.min(155, (v / 1200) * 155);
+    i === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
+  });
+  x.stroke();
+
+  x.fillStyle = '#00e676'; x.font = '10px monospace'; x.fillText('— Pc (0..35 бар)', 10, 14);
+  x.fillStyle = '#ff9800'; x.fillText('— T_wall (0..1200 °C)', 135, 14);
+}
+
+addLog('Стенд ФРКС-1000 v1.0 инициализирован. Шина 27.4 В в норме.');
+drawNyquist();
+setInterval(step, 100);
 </script>
 </body>
 </html>
