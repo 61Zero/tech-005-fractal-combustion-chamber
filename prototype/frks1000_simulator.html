@@ -3,504 +3,67 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ФРКС-1000 — симулятор (Tech-005, 61Zero)</title>
+<title>ФРКС-1000 — одноэкранный пульт (61Zero)</title>
 <style>
-  body { margin: 0; padding: 12px; background: #0a0a0a; color: #ddd;
-         font-family: Consolas, Monaco, monospace; font-size: 12px; }
-  h1 { font-size: 15px; margin: 0 0 10px 0; color: #ff9800; }
-  .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px;
-          max-width: 1700px; margin: 0 auto; }
-  @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } }
-  .panel { background: #141414; border: 1px solid #2a2a2a; border-radius: 4px;
-           padding: 10px; margin-bottom: 10px; }
-  .panel h2 { font-size: 10px; margin: 0 0 8px 0; color: #ff9800;
-              text-transform: uppercase; letter-spacing: 1.5px;
-              border-bottom: 1px solid #2a2a2a; padding-bottom: 4px; }
-  .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 11px; }
-  .label { color: #777; }
-  .value { color: #0f0; }
-  .value.warn { color: #ff0; }
-  .value.danger { color: #f44; }
-  button { background: #222; color: #ccc; border: 1px solid #444;
-           padding: 6px 8px; cursor: pointer; font-family: inherit;
-           font-size: 11px; border-radius: 2px; }
-  button:hover { background: #333; }
-  button.active { background: #ff9800; color: #000; border-color: #ff9800; font-weight: bold; }
-  button.danger { background: #600; color: #faa; border-color: #900; font-weight: bold; }
-  button.danger:hover { background: #900; }
-  button.truth { background: #0f290f; color: #0f0; border-color: #0a0; width: 100%; margin-top: 6px; font-weight: bold; }
-  button.truth:hover { background: #173d17; }
-  .selector { display: flex; gap: 4px; flex-wrap: wrap; }
-  .selector button { flex: 1; min-width: 60px; }
-  canvas { display: block; width: 100%; background: #000; border-radius: 2px; }
-  #joystick { position: relative; width: 140px; height: 140px; margin: 0 auto;
-              background: #111; border: 2px solid #444; border-radius: 50%;
-              cursor: crosshair; user-select: none; touch-action: none; }
-  #knob { position: absolute; width: 20px; height: 20px; background: #ff9800;
-          border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
-  #joystick::before, #joystick::after { content: ''; position: absolute; background: #222; }
-  #joystick::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
-  #joystick::after { top: 50%; left: 10%; right: 10%; height: 1px; }
-  .sectors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-top: 8px; }
-  .sector { background: #1a1a1a; padding: 3px 2px; text-align: center;
-            font-size: 9px; border-radius: 2px; }
-  .sector.active { background: #ff9800; color: #000; font-weight: bold; }
-  .sector.partial { background: #553300; }
-  #status { padding: 8px; margin-top: 8px; text-align: center; border-radius: 2px;
-            font-size: 12px; font-weight: bold; }
-  .status-idle { background: #111; color: #666; }
-  .status-igniting { background: #332200; color: #ffaa00; }
-  .status-running { background: #003300; color: #0f0; }
-  .status-danger { background: #440000; color: #f44; }
-  .status-stopped { background: #220000; color: #f44; }
+  *{box-sizing:border-box}
+  body{margin:0;padding:8px;background:#0a0a0a;color:#ddd;font-family:monospace;height:100vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+  h1{font-size:13px;color:#ff9800;margin:0;text-align:center}
+  canvas{width:100%;height:34vh;background:#000;border:1px solid #2a2a2a;border-radius:4px;display:block}
+  #st{text-align:center;font-weight:bold;font-size:12px;padding:4px;background:#141414;border-radius:4px;color:#888}
+  .bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .box{background:#141414;border:1px solid #2a2a2a;padding:6px;text-align:center;border-radius:4px}
+  .l{font-size:9px;color:#777;display:block}
+  .v{font-size:14px;color:#0f0;font-weight:bold}
+  .btns{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  button{background:#222;color:#fff;border:1px solid #444;padding:10px 4px;font-family:inherit;font-size:11px;border-radius:4px;cursor:pointer}
+  button.on{background:#ff9800;color:#000;font-weight:bold}
+  button.stop{grid-column:span 3;background:#700;border-color:#f00;font-weight:bold;padding:12px}
 </style>
 </head>
 <body>
-
-<h1>ФРКС-1000 — интерактивный симулятор (Tech-005, 61Zero)</h1>
-
-<div class="grid">
-  <div>
-    <div class="panel">
-      <h2>Камера сгорания — разрез (φ = 1.618)</h2>
-      <canvas id="engine" width="800" height="360"></canvas>
-      <div id="status" class="status-idle">ОЖИДАНИЕ ЗАПУСКА</div>
-    </div>
-    <div class="panel">
-      <h2>Диагностика плазмы и аудит ХПУ-П</h2>
-      <div class="row"><span class="label">Ионизация (Саха)</span><span class="value" id="p-saha">—</span></div>
-      <div class="row"><span class="label">n_e, см^-3</span><span class="value" id="p-ne">—</span></div>
-      <div class="row"><span class="label">T_e, эВ</span><span class="value" id="p-te">—</span></div>
-      <div class="row"><span class="label">Прямой Холл на огне (ХПУ-П)</span><span class="value danger">ОТКЛОНЁН ПО ФИЗИКЕ</span></div>
-      <div class="row"><span class="label">СВЧ 2.45 ГГц (R&D стабилизация)</span><span class="value warn">выкл</span></div>
-    </div>
-  </div>
-
-  <div>
-    <div class="panel">
-      <h2>Топливная пара</h2>
-      <div class="selector" id="fuel-selector">
-        <button data-fuel="methane" class="active">Метан</button>
-        <button data-fuel="kerosene">Керосин</button>
-        <button data-fuel="ethanol">Этанол</button>
-      </div>
-      <div class="row"><span class="label">T_c, K</span><span class="value" id="f-tc">—</span></div>
-      <div class="row"><span class="label">Isp базовая, с</span><span class="value" id="f-isp">—</span></div>
-      <div class="row"><span class="label">m_dot, кг/с</span><span class="value" id="f-mdot">—</span></div>
-      <div class="row"><span class="label">q_max базовая, МВт/м2</span><span class="value" id="f-q">—</span></div>
-    </div>
-
-    <div class="panel">
-      <h2>Материал корпуса (стенка 0.8 мм)</h2>
-      <div class="selector" id="mat-selector">
-        <button data-mat="cucrzr" class="active">CuCrZr</button>
-        <button data-mat="grcop">GRCop-42</button>
-        <button data-mat="brx08">БрХ08</button>
-        <button data-mat="inconel">Inconel</button>
-      </div>
-      <div class="row"><span class="label">k, Вт/(м·К)</span><span class="value" id="m-k">—</span></div>
-      <div class="row"><span class="label">T_плавления, °C</span><span class="value" id="m-melt">—</span></div>
-    </div>
-
-    <div class="panel">
-      <h2>Телеметрия стенда</h2>
-      <div class="row"><span class="label">Тяга, Н</span><span class="value" id="t-thrust">—</span></div>
-      <div class="row"><span class="label">Isp факт., с</span><span class="value" id="t-isp">—</span></div>
-      <div class="row"><span class="label">m_dot факт., кг/с</span><span class="value" id="t-mdot">—</span></div>
-      <div class="row"><span class="label">q_max (Бартц), МВт/м2</span><span class="value" id="t-qmax">—</span></div>
-      <div class="row"><span class="label">T стенки (газ), °C</span><span class="value" id="t-twall">—</span></div>
-      <div class="row"><span class="label">T стенки (охл), °C</span><span class="value" id="t-tcool">—</span></div>
-      <div class="row"><span class="label">Запас до плавления, °C</span><span class="value" id="t-margin">—</span></div>
-      <button class="truth" id="verify-truth-btn">✓ ПРОВЕРИТЬ T СТЕНКИ В МОДУЛЕ ПРАВДЫ 61ZERO ↗</button>
-    </div>
-
-    <div class="panel">
-      <h2>ОВТ — 6-секторный газовый вдув</h2>
-      <div id="joystick"><div id="knob"></div></div>
-      <div class="sectors" id="sectors">
-        <div class="sector" data-s="0">S1</div>
-        <div class="sector" data-s="1">S2</div>
-        <div class="sector" data-s="2">S3</div>
-        <div class="sector" data-s="3">S4</div>
-        <div class="sector" data-s="4">S5</div>
-        <div class="sector" data-s="5">S6</div>
-      </div>
-      <div class="row"><span class="label">Отклонение факела</span><span class="value" id="ovt-defl">0°</span></div>
-      <div class="row"><span class="label">Расход вдува</span><span class="value" id="ovt-flow">0.000 кг/с</span></div>
-    </div>
-
-    <div class="panel">
-      <h2>Управление и аварийная защита</h2>
-      <div class="selector" id="ign-selector">
-        <button data-ign="0">1. Свеча</button>
-        <button data-ign="1">2. Форкамера</button>
-        <button data-ign="2">3. Основной</button>
-      </div>
-      <button class="danger" id="stop-btn" style="width: 100%; margin-top: 8px; padding: 9px;">СТОП-ОГОНЬ (АЗОТ 55 БАР)</button>
-    </div>
-  </div>
+<h1>ФРКС-1000 // ПУЛЬТ СТЕНДА (61ZERO)</h1>
+<canvas id="c" width="600" height="220"></canvas>
+<div id="st">ОЖИДАНИЕ ЗАПУСКА</div>
+<div class="bar">
+  <div class="box"><span class="l">ТЯГА</span><span class="v" id="f">0 Н</span></div>
+  <div class="box"><span class="l">T СТЕНКИ</span><span class="v" id="t">25 °C</span></div>
+  <div class="box"><span class="l">ВЕКТОР ОВТ</span><span class="v" id="a">0°</span></div>
 </div>
-
-<script>
-const FUELS = {
-  methane:  { name: 'Метан CH4',   Tc: 2950, Isp: 258.2, mdot: 0.395, h_g: 1.1e4, qpeak: 22.5, flameColor: '#4488ff' },
-  kerosene: { name: 'Керосин',     Tc: 2820, Isp: 250.0, mdot: 0.405, h_g: 1.05e4, qpeak: 21.0, flameColor: '#ffaa00' },
-  ethanol:  { name: 'Этанол 95%',  Tc: 2700, Isp: 238.0, mdot: 0.425, h_g: 8500,   qpeak: 16.0, flameColor: '#88ff88' }
-};
-
-const MATERIALS = {
-  cucrzr:  { name: 'CuCrZr',      k: 320, melt: 1100, color: '#aa6633' },
-  grcop:   { name: 'GRCop-42',    k: 310, melt: 1350, color: '#cc8833' },
-  brx08:   { name: 'БрХ08',       k: 320, melt: 1000, color: '#aa6633' },
-  inconel: { name: 'Inconel 718', k: 17,  melt: 1330, color: '#888888' }
-};
-
-const H_C = 5e4, T_COOL = 350, WALL_T = 0.0008;
-
-function computeThermal(fuelKey, matKey) {
-  const f = FUELS[fuelKey], m = MATERIALS[matKey];
-  const R_gas = 1 / f.h_g, R_wall = WALL_T / m.k, R_cool = 1 / H_C;
-  const q = (f.Tc - T_COOL) / (R_gas + R_wall + R_cool);
-  const T_wall_gas = f.Tc - q * R_gas;
-  const T_wall_cool = T_wall_gas - q * R_wall;
-  return { q, T_wall_gas, T_wall_cool };
-}
-
-function computeSaha(Tc_K, p_Pa) {
-  const k_B = 1.380649e-23, h = 6.626e-34, m_e = 9.109e-31, chi_J = 13.8 * 1.602e-19;
-  const kT = k_B * Tc_K;
-  const factor = Math.pow(2 * Math.PI * m_e * kT / (h*h), 1.5);
-  const n_n = p_Pa / kT;
-  const n_e = Math.sqrt(n_n * 2 * factor * Math.exp(-chi_J / kT));
-  return { frac: n_e / n_n, n_e_cm3: n_e * 1e-6, kT_eV: kT / 1.602e-19 };
-}
-
-const state = { fuel: 'methane', material: 'cucrzr', ignition: [false, false, false], stopped: false, ovt: { x: 0, y: 0 }, lastTwallC: 25 };
-const canvas = document.getElementById('engine');
-const ctx = canvas.getContext('2d');
-const W = canvas.width, H = canvas.height;
-
-function drawEngine() {
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, W, H);
-  const scale = 4, cy = H / 2, x_ch_start = 80;
-  const Lc = 49.53 * scale, Dc = 30.61 * scale, Dt = 18.92 * scale, De = 36.22 * scale;
-  const x_ch_end = x_ch_start + Lc, x_throat = x_ch_end + 40, x_exit = x_throat + 100;
-
-  const running = state.ignition[2] && !state.stopped;
-  const partial = (state.ignition[0] || state.ignition[1]) && !state.stopped && !running;
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ФРКС-1000 — симулятор (Tech-005, 61Zero)</title>
-<style>
-  body { margin: 0; padding: 12px; background: #0a0a0a; color: #ddd;
-         font-family: Consolas, Monaco, monospace; font-size: 12px; }
-  h1 { font-size: 15px; margin: 0 0 10px 0; color: #ff9800; }
-  .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px;
-          max-width: 1700px; margin: 0 auto; }
-  @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } }
-  .panel { background: #141414; border: 1px solid #2a2a2a; border-radius: 4px;
-           padding: 10px; margin-bottom: 10px; }
-  .panel h2 { font-size: 10px; margin: 0 0 8px 0; color: #ff9800;
-              text-transform: uppercase; letter-spacing: 1.5px;
-              border-bottom: 1px solid #2a2a2a; padding-bottom: 4px; }
-  .row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 11px; }
-  .label { color: #777; }
-  .value { color: #0f0; }
-  .value.warn { color: #ff0; }
-  .value.danger { color: #f44; }
-  button { background: #222; color: #ccc; border: 1px solid #444;
-           padding: 6px 8px; cursor: pointer; font-family: inherit;
-           font-size: 11px; border-radius: 2px; }
-  button:hover { background: #333; }
-  button.active { background: #ff9800; color: #000; border-color: #ff9800; font-weight: bold; }
-  button.danger { background: #600; color: #faa; border-color: #900; font-weight: bold; }
-  button.danger:hover { background: #900; }
-  button.truth { background: #0f290f; color: #0f0; border-color: #0a0; width: 100%; margin-top: 6px; font-weight: bold; }
-  button.truth:hover { background: #173d17; }
-  .selector { display: flex; gap: 4px; flex-wrap: wrap; }
-  .selector button { flex: 1; min-width: 60px; }
-  canvas { display: block; width: 100%; background: #000; border-radius: 2px; }
-  #joystick { position: relative; width: 140px; height: 140px; margin: 0 auto;
-              background: #111; border: 2px solid #444; border-radius: 50%;
-              cursor: crosshair; user-select: none; touch-action: none; }
-  #knob { position: absolute; width: 20px; height: 20px; background: #ff9800;
-          border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
-  #joystick::before, #joystick::after { content: ''; position: absolute; background: #222; }
-  #joystick::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
-  #joystick::after { top: 50%; left: 10%; right: 10%; height: 1px; }
-  .sectors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-top: 8px; }
-  .sector { background: #1a1a1a; padding: 3px 2px; text-align: center;
-            font-size: 9px; border-radius: 2px; }
-  .sector.active { background: #ff9800; color: #000; font-weight: bold; }
-  .sector.partial { background: #553300; }
-  #status { padding: 8px; margin-top: 8px; text-align: center; border-radius: 2px;
-            font-size: 12px; font-weight: bold; }
-  .status-idle { background: #111; color: #666; }
-  .status-igniting { background: #332200; color: #ffaa00; }
-  .status-running { background: #003300; color: #0f0; }
-  .status-danger { background: #440000; color: #f44; }
-  .status-stopped { background: #220000; color: #f44; }
-</style>
-</head>
-<body>
-<h1>ФРКС-1000 — интерактивный симулятор (Tech-005, 61Zero)</h1>
-<div class="grid">
-  <div>
-    <div class="panel">
-      <h2>Камера сгорания — разрез (φ = 1.618)</h2>
-      <canvas id="engine" width="800" height="360"></canvas>
-      <div id="status" class="status-idle">ОЖИДАНИЕ ЗАПУСКА</div>
-    </div>
-    <div class="panel">
-      <h2>Диагностика плазмы и аудит ХПУ-П</h2>
-      <div class="row"><span class="label">Ионизация (Саха)</span><span class="value" id="p-saha">—</span></div>
-      <div class="row"><span class="label">n_e, см^-3</span><span class="value" id="p-ne">—</span></div>
-      <div class="row"><span class="label">T_e, эВ</span><span class="value" id="p-te">—</span></div>
-      <div class="row"><span class="label">Прямой Холл на огне (ХПУ-П)</span><span class="value danger">ОТКЛОНЁН ПО ФИЗИКЕ</span></div>
-      <div class="row"><span class="label">СВЧ 2.45 ГГц (R&D стабилизация)</span><span class="value warn">выкл</span></div>
-    </div>
-  </div>
-  <div>
-    <div class="panel">
-      <h2>Топливная пара</h2>
-      <div class="selector" id="fuel-selector">
-        <button data-fuel="methane" class="active">Метан</button>
-        <button data-fuel="kerosene">Керосин</button>
-        <button data-fuel="ethanol">Этанол</button>
-      </div>
-      <div class="row"><span class="label">T_c, K</span><span class="value" id="f-tc">—</span></div>
-      <div class="row"><span class="label">Isp базовая, с</span><span class="value" id="f-isp">—</span></div>
-      <div class="row"><span class="label">m_dot, кг/с</span><span class="value" id="f-mdot">—</span></div>
-      <div class="row"><span class="label">q_max базовая, МВт/м2</span><span class="value" id="f-q">—</span></div>
-    </div>
-    <div class="panel">
-      <h2>Материал корпуса (стенка 0.8 мм)</h2>
-      <div class="selector" id="mat-selector">
-        <button data-mat="cucrzr" class="active">CuCrZr</button>
-        <button data-mat="grcop">GRCop-42</button>
-        <button data-mat="brx08">БрХ08</button>
-        <button data-mat="inconel">Inconel</button>
-      </div>
-      <div class="row"><span class="label">k, Вт/(м·К)</span><span class="value" id="m-k">—</span></div>
-      <div class="row"><span class="label">T_плавления, °C</span><span class="value" id="m-melt">—</span></div>
-    </div>
-    <div class="panel">
-      <h2>Телеметрия стенда</h2>
-      <div class="row"><span class="label">Тяга, Н</span><span class="value" id="t-thrust">—</span></div>
-      <div class="row"><span class="label">Isp факт., с</span><span class="value" id="t-isp">—</span></div>
-      <div class="row"><span class="label">m_dot факт., кг/с</span><span class="value" id="t-mdot">—</span></div>
-      <div class="row"><span class="label">q_max (Бартц), МВт/м2</span><span class="value" id="t-qmax">—</span></div>
-      <div class="row"><span class="label">T стенки (газ), °C</span><span class="value" id="t-twall">—</span></div>
-      <div class="row"><span class="label">T стенки (охл), °C</span><span class="value" id="t-tcool">—</span></div>
-      <div class="row"><span class="label">Запас до плавления, °C</span><span class="value" id="t-margin">—</span></div>
-      <button class="truth" id="verify-truth-btn">✓ ПРОВЕРИТЬ T СТЕНКИ В МОДУЛЕ ПРАВДЫ 61ZERO ↗</button>
-    </div>
-    <div class="panel">
-      <h2>ОВТ — 6-секторный газовый вдув</h2>
-      <div id="joystick"><div id="knob"></div></div>
-      <div class="sectors" id="sectors">
-        <div class="sector" data-s="0">S1</div><div class="sector" data-s="1">S2</div>
-        <div class="sector" data-s="2">S3</div><div class="sector" data-s="3">S4</div>
-        <div class="sector" data-s="4">S5</div><div class="sector" data-s="5">S6</div>
-      </div>
-      <div class="row"><span class="label">Отклонение факела</span><span class="value" id="ovt-defl">0°</span></div>
-      <div class="row"><span class="label">Расход вдува</span><span class="value" id="ovt-flow">0.000 кг/с</span></div>
-    </div>
-    <div class="panel">
-      <h2>Управление и аварийная защита</h2>
-      <div class="selector" id="ign-selector">
-        <button data-ign="0">1. Свеча</button>
-        <button data-ign="1">2. Форкамера</button>
-        <button data-ign="2">3. Основной</button>
-      </div>
-      <button class="danger" id="stop-btn" style="width: 100%; margin-top: 8px; padding: 9px;">СТОП-ОГОНЬ (АЗОТ 55 БАР)</button>
-    </div>
-  </div>
+<div class="btns">
+  <button id="b1" onclick="tog(0)">1. Свеча</button>
+  <button id="b2" onclick="tog(1)">2. Форкамера</button>
+  <button id="b3" onclick="tog(2)">3. Основной</button>
+  <button onclick="ovt(-15)">ОВТ -15°</button>
+  <button onclick="ovt(0)">ОВТ 0°</button>
+  <button onclick="ovt(15)">ОВТ +15°</button>
+  <button class="stop" onclick="stp()">СТОП-ОГОНЬ (АЗОТ N2 55 БАР)</button>
 </div>
-
 <script>
-const FUELS = {
-  methane:  { name: 'Метан CH4',   Tc: 2950, Isp: 258.2, mdot: 0.395, h_g: 1.1e4, qpeak: 22.5, flameColor: '#4488ff' },
-  kerosene: { name: 'Керосин',     Tc: 2820, Isp: 250.0, mdot: 0.405, h_g: 1.05e4, qpeak: 21.0, flameColor: '#ffaa00' },
-  ethanol:  { name: 'Этанол 95%',  Tc: 2700, Isp: 238.0, mdot: 0.425, h_g: 8500,   qpeak: 16.0, flameColor: '#88ff88' }
-};
-const MATERIALS = {
-  cucrzr:  { name: 'CuCrZr',      k: 320, melt: 1100, color: '#aa6633' },
-  grcop:   { name: 'GRCop-42',    k: 310, melt: 1350, color: '#cc8833' },
-  brx08:   { name: 'БрХ08',       k: 320, melt: 1000, color: '#aa6633' },
-  inconel: { name: 'Inconel 718', k: 17,  melt: 1330, color: '#888888' }
-};
-const H_C = 5e4, T_COOL = 350, WALL_T = 0.0008;
-
-function computeThermal(fuelKey, matKey) {
-  const f = FUELS[fuelKey], m = MATERIALS[matKey];
-  const R_gas = 1 / f.h_g, R_wall = WALL_T / m.k, R_cool = 1 / H_C;
-  const q = (f.Tc - T_COOL) / (R_gas + R_wall + R_cool);
-  const T_wall_gas = f.Tc - q * R_gas;
-  const T_wall_cool = T_wall_gas - q * R_wall;
-  return { q, T_wall_gas, T_wall_cool };
-}
-
-function computeSaha(Tc_K, p_Pa) {
-  const k_B = 1.380649e-23, h = 6.626e-34, m_e = 9.109e-31, chi_J = 13.8 * 1.602e-19;
-  const kT = k_B * Tc_K;
-  const factor = Math.pow(2 * Math.PI * m_e * kT / (h*h), 1.5);
-  const n_n = p_Pa / kT;
-  const n_e = Math.sqrt(n_n * 2 * factor * Math.exp(-chi_J / kT));
-  return { frac: n_e / n_n, n_e_cm3: n_e * 1e-6, kT_eV: kT / 1.602e-19 };
-}
-
-const state = { fuel: 'methane', material: 'cucrzr', ignition: [false, false, false], stopped: false, ovt: { x: 0, y: 0 }, lastTwallC: 25 };
-const canvas = document.getElementById('engine'), ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
-
-function drawEngine() {
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  const scale = 4, cy = H / 2, x_ch_start = 80;
-  const Lc = 49.53 * scale, Dc = 30.61 * scale, Dt = 18.92 * scale, De = 36.22 * scale;
-  const x_ch_end = x_ch_start + Lc, x_throat = x_ch_end + 40, x_exit = x_throat + 100;
-  const running = state.ignition[2] && !state.stopped;
-  const partial = (state.ignition[0] || state.ignition[1]) && !state.stopped && !running;
-  const mat = MATERIALS[state.material], fuel = FUELS[state.fuel];
-
-  ctx.strokeStyle = mat.color; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(x_ch_start, cy - Dc/2); ctx.lineTo(x_ch_end, cy - Dc/2); ctx.lineTo(x_throat, cy - Dt/2); ctx.lineTo(x_exit, cy - De/2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x_ch_start, cy + Dc/2); ctx.lineTo(x_ch_end, cy + Dc/2); ctx.lineTo(x_throat, cy + Dt/2); ctx.lineTo(x_exit, cy + De/2); ctx.stroke();
-
-  const mag = Math.min(1, Math.hypot(state.ovt.x, state.ovt.y));
-  const jetDx = state.ovt.x * 30, jetDy = state.ovt.y * 30;
-  if (running || partial) {
-    ctx.save(); ctx.globalAlpha = (running ? 1.0 : 0.4) * 0.75;
-    const grad = ctx.createLinearGradient(x_ch_start, 0, x_exit, 0);
-    grad.addColorStop(0, fuel.flameColor); grad.addColorStop(0.5, '#ff6600'); grad.addColorStop(1, '#ff3300');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(x_ch_start + 10, cy); ctx.lineTo(x_ch_end, cy - Dc/2 + 5); ctx.lineTo(x_throat, cy - Dt/2 + 3);
-    ctx.lineTo(x_exit, cy - De/2 + 5 + jetDy * 0.4); ctx.lineTo(x_exit + jetDx * 0.6, cy + jetDy * 0.4);
-    ctx.lineTo(x_exit, cy + De/2 - 5 + jetDy * 0.4); ctx.lineTo(x_throat, cy + Dt/2 - 3); ctx.lineTo(x_ch_end, cy + Dc/2 - 5);
-    ctx.closePath(); ctx.fill(); ctx.restore();
+let ig=[0,0,0],ang=0,stpF=0;
+function tog(n){if(stpF)return;ig[n]^=1;document.getElementById('b'+(n+1)).className=ig[n]?'on':'';draw();}
+function ovt(d){ang=d;draw();}
+function stp(){stpF^=1;if(stpF){ig=[0,0,0];[1,2,3].forEach(x=>document.getElementById('b'+x).className='');}draw();}
+function draw(){
+  const run=ig[2]&&!stpF,part=(ig[0]||ig[1])&&!stpF&&!run;
+  const th=run?Math.round(1000*(1-Math.abs(ang)*0.002)):(part?100:0);
+  document.getElementById('f').textContent=th+' Н';
+  document.getElementById('t').textContent=(run?580:(part?220:25))+' °C';
+  document.getElementById('a').textContent=ang+'°';
+  const s=document.getElementById('st');
+  s.textContent=stpF?'АВАРИЙНЫЙ СТОП-ОГОНЬ':(run?'ШТАТНЫЙ РЕЖИМ — 1000 Н':(part?'РОЗЖИГ ФОРКАМЕРЫ':'ОЖИДАНИЕ ЗАПУСКА'));
+  s.style.color=stpF?'#f44':(run?'#0f0':'#fa0');
+  const cv=document.getElementById('c'),x=cv.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,600,220);
+  x.strokeStyle='#c73';x.lineWidth=4;
+  x.beginPath();x.moveTo(50,60);x.lineTo(200,60);x.lineTo(240,85);x.lineTo(320,50);x.stroke();
+  x.beginPath();x.moveTo(50,160);x.lineTo(200,160);x.lineTo(240,135);x.lineTo(320,170);x.stroke();
+  if(run||part){
+    x.fillStyle=run?'rgba(60,150,255,0.85)':'rgba(255,150,0,0.5)';
+    x.beginPath();x.moveTo(60,110);x.lineTo(200,64);x.lineTo(240,88);x.lineTo(320,54);
+    x.lineTo(560,110+ang*3);x.lineTo(320,166);x.lineTo(240,132);x.lineTo(200,156);x.fill();
   }
-  ctx.fillStyle = '#666'; ctx.font = '10px monospace';
-  ctx.fillText('Камера Dc=30.61', x_ch_start + 5, cy - Dc/2 - 10);
-  ctx.fillText('Горло Dt=18.92', x_throat - 20, cy - Dt/2 - 10);
-  ctx.fillText('Сопло De=36.22', x_throat + 30, cy - De/2 - 10);
 }
-
-function update() {
-  const fuel = FUELS[state.fuel], mat = MATERIALS[state.material];
-  const running = state.ignition[2] && !state.stopped;
-  const partial = (state.ignition[0] || state.ignition[1]) && !state.stopped && !running;
-  const mag = Math.min(1, Math.hypot(state.ovt.x, state.ovt.y));
-  const deflDeg = mag * 15, injFrac = mag * 0.04, injFlow = injFrac * fuel.mdot;
-  let thrust = 0, isp = 0, mdot = 0;
-  if (running) { thrust = 1000 * (1 - injFrac * 0.85); isp = fuel.Isp * (1 - injFrac * 0.85); mdot = fuel.mdot; }
-  else if (partial) { thrust = 100; isp = fuel.Isp * 0.8; mdot = fuel.mdot * 0.1; }
-
-  const th = computeThermal(state.fuel, state.material);
-  const q_mw = th.q / 1e6, twall_c = th.T_wall_gas - 273.15, tcool_c = th.T_wall_cool - 273.15;
-  const currentTwall = running ? twall_c : (partial ? 250 : 25);
-  const currentTcool = running ? tcool_c : (partial ? 120 : 25);
-  const currentMargin = mat.melt - currentTwall;
-  state.lastTwallC = Math.round(currentTwall);
-  const saha = computeSaha(fuel.Tc, 25e5);
-
-  document.getElementById('f-tc').textContent = fuel.Tc + ' K';
-  document.getElementById('f-isp').textContent = fuel.Isp + ' с';
-  document.getElementById('f-mdot').textContent = fuel.mdot.toFixed(3) + ' кг/с';
-  document.getElementById('f-q').textContent = fuel.qpeak.toFixed(1);
-  document.getElementById('m-k').textContent = mat.k;
-  document.getElementById('m-melt').textContent = mat.melt + ' °C';
-  document.getElementById('t-thrust').textContent = thrust.toFixed(1) + ' Н';
-  document.getElementById('t-isp').textContent = isp.toFixed(1) + ' с';
-  document.getElementById('t-mdot').textContent = mdot.toFixed(3) + ' кг/с';
-  document.getElementById('t-qmax').textContent = (running ? q_mw : (partial ? q_mw * 0.2 : 0)).toFixed(2) + ' МВт/м2';
-
-  const twallEl = document.getElementById('t-twall'), marginEl = document.getElementById('t-margin');
-  twallEl.textContent = currentTwall.toFixed(0) + ' °C';
-  document.getElementById('t-tcool').textContent = currentTcool.toFixed(0) + ' °C';
-  marginEl.textContent = currentMargin.toFixed(0) + ' °C';
-  twallEl.className = (running && currentMargin <= 0) ? 'value danger' : ((running && currentTwall > 600) ? 'value warn' : 'value');
-  marginEl.className = twallEl.className;
-
-  document.getElementById('p-saha').textContent = running ? saha.frac.toExponential(2) : '0.00e+0';
-  document.getElementById('p-ne').textContent = running ? saha.n_e_cm3.toExponential(2) : '0.00e+0';
-  document.getElementById('p-te').textContent = running ? saha.kT_eV.toFixed(3) + ' эВ' : '0.025 эВ';
-  document.getElementById('ovt-defl').textContent = deflDeg.toFixed(1) + '°';
-  document.getElementById('ovt-flow').textContent = (running ? injFlow : 0).toFixed(4) + ' кг/с';
-
-  const sectorEls = document.querySelectorAll('#sectors .sector');
-  const stickAngleDeg = Math.atan2(state.ovt.x, -state.ovt.y) * 180 / Math.PI;
-  const injAngleDeg = ((stickAngleDeg + 180) % 360 + 360) % 360;
-  sectorEls.forEach((el, s) => {
-    el.classList.remove('active', 'partial');
-    if (mag > 0.05 && (running || partial)) {
-      let diff = Math.abs(s * 60 - injAngleDeg);
-      if (diff > 180) diff = 360 - diff;
-      const contrib = Math.max(0, Math.cos(diff * Math.PI / 180)) * mag;
-      if (contrib > 0.55) el.classList.add('active');
-      else if (contrib > 0.15) el.classList.add('partial');
-    }
-  });
-
-  const statusEl = document.getElementById('status');
-  if (state.stopped) { statusEl.className = 'status-stopped'; statusEl.textContent = 'АВАРИЙНЫЙ СТОП-ОГОНЬ (ПРОДУВКА N2 55 БАР)'; }
-  else if (running && currentMargin <= 0) { statusEl.className = 'status-danger'; statusEl.textContent = `ПРОГАР СТЕНКИ (${mat.name}): ${currentTwall.toFixed(0)} °C > ${mat.melt} °C!`; }
-  else if (running && currentTwall > 600) { statusEl.className = 'status-igniting'; statusEl.textContent = `РАБОТА С ПЕРЕГРЕВОМ (${currentTwall.toFixed(0)} °C > 600 °C)`; }
-  else if (running) { statusEl.className = 'status-running'; statusEl.textContent = `ШТАТНЫЙ РЕЖИМ — ТЯГА ${thrust.toFixed(0)} Н (${fuel.name} / ${mat.name})`; }
-  else if (partial) { statusEl.className = 'status-igniting'; statusEl.textContent = 'ПРЕДВАРИТЕЛЬНЫЙ РОЗЖИГ (СВЕЧА / ФОРКАМЕРА)'; }
-  else { statusEl.className = 'status-idle'; statusEl.textContent = 'ОЖИДАНИЕ ЗАПУСКА'; }
-  drawEngine();
-}
-
-document.querySelectorAll('#fuel-selector button').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelectorAll('#fuel-selector button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active'); state.fuel = btn.dataset.fuel; update();
-}));
-document.querySelectorAll('#mat-selector button').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelectorAll('#mat-selector button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active'); state.material = btn.dataset.mat; update();
-}));
-document.querySelectorAll('#ign-selector button').forEach(btn => btn.addEventListener('click', () => {
-  const idx = parseInt(btn.dataset.ign, 10);
-  if (state.stopped) return;
-  state.ignition[idx] = !state.ignition[idx];
-  btn.classList.toggle('active', state.ignition[idx]); update();
-}));
-document.getElementById('stop-btn').addEventListener('click', () => {
-  state.stopped = !state.stopped;
-  if (state.stopped) {
-    state.ignition = [false, false, false];
-    document.querySelectorAll('#ign-selector button').forEach(b => b.classList.remove('active'));
-    document.getElementById('stop-btn').textContent = 'СБРОС СТОП-ОГОНЬ';
-  } else { document.getElementById('stop-btn').textContent = 'СТОП-ОГОНЬ (АЗОТ 55 БАР)'; }
-  update();
-});
-document.getElementById('verify-truth-btn').addEventListener('click', () => {
-  const matMap = { cucrzr: 'cucrzr', grcop: 'grcop42', brx08: 'cucrzr', inconel: 'inconel718' };
-  const url = `../tools/multi_adapter.html?mode=temperature&value=${state.lastTwallC}&unit=C&material=${matMap[state.material] || ''}&source=FRKS1000`;
-  window.open(url, '_blank');
-});
-
-const joy = document.getElementById('joystick'), knob = document.getElementById('knob');
-let dragging = false; knob.style.left = '50%'; knob.style.top = '50%';
-function handleJoyMove(clientX, clientY) {
-  const rect = joy.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, maxR = rect.width / 2 - 10;
-  let dx = clientX - cx, dy = clientY - cy, dist = Math.hypot(dx, dy);
-  if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-  knob.style.left = (rect.width / 2 + dx) + 'px'; knob.style.top = (rect.height / 2 + dy) + 'px';
-  state.ovt.x = dx / maxR; state.ovt.y = dy / maxR; update();
-}
-joy.addEventListener('mousedown', e => { dragging = true; handleJoyMove(e.clientX, e.clientY); });
-window.addEventListener('mousemove', e => { if (dragging) handleJoyMove(e.clientX, e.clientY); });
-window.addEventListener('mouseup', () => { dragging = false; });
-joy.addEventListener('touchstart', e => { dragging = true; handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, { passive: false });
-window.addEventListener('touchmove', e => { if (dragging) { handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); } }, { passive: false });
-window.addEventListener('touchend', () => { dragging = false; });
-update();
+draw();
 </script>
 </body>
 </html>
