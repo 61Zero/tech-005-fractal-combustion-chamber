@@ -148,7 +148,7 @@ function tog(i) {
 function stp() {
   st.stop ^= 1;
   if (st.stop) {
-    st.ign =;
+    st.ign =[0,0,0];
     [0,1,2].forEach(k => document.getElementById('b'+k).className = '');
     document.getElementById('bstp').textContent = 'СБРОС СТОП-ОГОНЬ (ПРОДУВКА OK)';
     addLog('АВАРИЙНЫЙ СТОП-ОГОНЬ: отсечка + ударная продувка N₂ 55 бар!', true);
