@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Модуль Правды 61Zero — Мультиадаптер верификации</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: #0a0a0a; color: #ddd;
+         font-family: Consolas, Monaco, monospace; font-size: 13px; }
+  header { background: #111; border-bottom: 2px solid #ff9800;
+           padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 16px; color: #ff9800; letter-spacing: 2px; }
+  header .subtitle { color: #666; font-size: 11px; }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px;
+            padding: 16px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 850px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: #141414; border: 1px solid #2a2a2a; border-radius: 4px;
+           padding: 12px; margin-bottom: 12px; }
+  .panel h2 { font-size: 11px; margin: 0 0 10px 0; color: #ff9800;
+              text-transform: uppercase; letter-spacing: 1.5px;
+              border-bottom: 1px solid #2a2a2a; padding-bottom: 4px; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .modes button { background: #1a1a1a; color: #aaa; border: 1px solid #333;
+                  padding: 8px 4px; cursor: pointer; font-family: inherit;
+                  font-size: 10px; border-radius: 2px; }
+  .modes button:hover { background: #222; color: #ddd; }
+  .modes button.active { background: #ff9800; color: #000; border-color: #ff9800; font-weight: bold; }
+  input[type="number"], select { background: #0a0a0a; color: #0f0;
+    border: 1px solid #333; padding: 8px; font-family: inherit;
+    font-size: 14px; width: 100%; border-radius: 2px; }
+  .input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .input-row input { flex: 2; }
+  .input-row select { flex: 1; }
+  .result-row { display: flex; justify-content: space-between; padding: 4px 0;
+                border-bottom: 1px solid #1a1a1a; font-size: 12px; }
+  .result-label { color: #777; }
+  .result-value { color: #0f0; font-weight: bold; }
+  .stamp { padding: 12px; border-radius: 4px; text-align: center;
+           font-weight: bold; font-size: 13px; letter-spacing: 1px; margin-top: 8px; }
+  .stamp-verified { background: #003300; color: #0f0; border: 2px solid #0f0; }
+  .stamp-warning { background: #332200; color: #ffaa00; border: 2px solid #ffaa00; }
+  .stamp-rejected { background: #330000; color: #f44; border: 2px solid #f44; }
+  .stamp-error { background: #220000; color: #f44; border: 2px solid #900; }
+  .reason { margin-top: 8px; font-size: 11px; color: #aaa; text-align: center; }
+  .history-item { padding: 6px 8px; border-left: 3px solid #333;
+                  margin-bottom: 4px; font-size: 11px; background: #0a0a0a; }
+  .history-item.verified { border-left-color: #0f0; }
+  .history-item.rejected { border-left-color: #f44; }
+  .history-item.warning { border-left-color: #ffaa00; }
+  .history-time { color: #444; font-size: 10px; }
+  .num-system { display: flex; justify-content: space-between; padding: 3px 0; font-size: 11px; }
+  .num-system .label { color: #777; }
+  .num-system .value { color: #0f0; font-family: monospace; }
+  .footer-note { text-align: center; padding: 12px; color: #444; font-size: 11px; border-top: 1px solid #222; margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>61ZERO // МОДУЛЬ ПРАВДЫ</h1>
+  <span class="subtitle">v1.0 — Scale and Truth Multi-Adapter</span>
+</header>
+<div class="layout">
+  <div>
+    <div class="panel">
+      <h2>Режим верификации</h2>
+      <div class="modes" id="mode-selector">
+        <button data-mode="length" class="active">Длина</button>
+        <button data-mode="temperature">Температура</button>
+        <button data-mode="velocity">Скорость</button>
+        <button data-mode="pressure">Давление</button>
+        <button data-mode="force">Сила</button>
+        <button data-mode="energy">Энергия</button>
+        <button data-mode="number">Число</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Ввод</h2>
+      <div class="input-row">
+        <input type="number" id="input-value" value="18.92" step="any">
+        <select id="input-unit"></select>
+      </div>
+      <div id="material-block" style="display:none;">
+        <label style="color:#777; font-size:11px; display:block; margin-bottom:4px;">Материал (проверка T):</label>
+        <select id="material-select"></select>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>История верификации</h2>
+      <div id="history-list"><div style="color:#555; font-size:11px; text-align:center; padding:10px;">Нажми Enter в поле ввода для записи.</div></div>
+    </div>
+  </div>
+  <div>
+    <div class="panel"><h2>Результаты — все шкалы</h2><div id="results"></div></div>
+    <div class="panel"><h2>Системы счисления (целая часть)</h2><div id="num-systems"></div></div>
+    <div class="panel">
+      <h2>Штамп допуска 61Zero</h2>
+      <div id="stamp-container"></div>
+      <div id="stamp-reason" class="reason"></div>
+      <button id="export-ksk360" style="display:none; width:100%; margin-top:10px; background:#1a2b1a; color:#0f0; border:1px solid #0f0; padding:8px; cursor:pointer; font-family:inherit; font-weight:bold;">
+        ⊕ ВСТРОИТЬ В ПОВЕРХНОСТЬ ПЛАНЕТЫ KSK-360
+      </button>
+    </div>
+  </div>
+</div>
+<div class="footer-note">Любая цифра проходит через все шкалы и физические пределы до включения в контур 61Zero.</div>
+<script>
+const MATERIALS = {
+  cucrzr:    { name:'CuCrZr',        melt_C:1100, flammable_O2:false },
+  grcop42:   { name:'GRCop-42',      melt_C:1350, flammable_O2:false },
+  inconel718:{ name:'Inconel 718',   melt_C:1330, flammable_O2:false },
+  ss316l:    { name:'Сталь 316L',    melt_C:1400, flammable_O2:false },
+  ti6al4v:   { name:'Ti-6Al-4V',     melt_C:1650, flammable_O2:true  }
+};
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function toBase(n, base) {
+  if (n === 0) return '0';
+  const sign = n < 0 ? '-' : ''; n = Math.abs(Math.floor(n)); const res = [];
+  while (n > 0) { res.push(DIGITS[n % base]); n = Math.floor(n / base); }
+  return sign + res.reverse().join('');
+}
+function toBase360(n) { return Math.floor(n / 360) + '·360 + ' + (((n % 360) + 360) % 360); }
+
+const UNITS = {
+  length: { mm:{to_SI:1e-3,name:'мм'}, cm:{to_SI:1e-2,name:'см'}, m:{to_SI:1,name:'м'}, km:{to_SI:1e3,name:'км'}, in:{to_SI:0.0254,name:'дюйм'}, ft:{to_SI:0.3048,name:'фут'}, mi:{to_SI:1609.344,name:'миля'}, nmi:{to_SI:1852,name:'миля морск.'} },
+  temperature: { C:{name:'°C'}, K:{name:'K'}, F:{name:'°F'} },
+  velocity: { 'm/s':{to_SI:1,name:'м/с'}, 'km/h':{to_SI:1/3.6,name:'км/ч'}, 'km/s':{to_SI:1000,name:'км/с'}, 'mph':{to_SI:0.44704,name:'миль/ч'}, 'knot':{to_SI:0.514444,name:'узел'}, 'mach':{to_SI:340.29,name:'Мах'} },
+  pressure: { Pa:{to_SI:1,name:'Па'}, kPa:{to_SI:1e3,name:'кПа'}, MPa:{to_SI:1e6,name:'МПа'}, bar:{to_SI:1e5,name:'бар'}, atm:{to_SI:101325,name:'атм'}, psi:{to_SI:6894.757,name:'psi'} },
+  force: { N:{to_SI:1,name:'Н'}, kN:{to_SI:1000,name:'кН'}, kgf:{to_SI:9.80665,name:'кгс'}, lbf:{to_SI:4.44822,name:'фунт-сила'} },
+  energy: { J:{to_SI:1,name:'Дж'}, kJ:{to_SI:1e3,name:'кДж'}, MJ:{to_SI:1e6,name:'МДж'}, kWh:{to_SI:3.6e6,name:'кВт·ч'}, eV:{to_SI:1.602e-19,name:'эВ'} },
+  number: { raw:{name:'целое'} }
+};
+const SPEED_OF_LIGHT = 299792458, V_ORBITAL_V1 = 7910;
+
+function verifyLength(v, u) {
+  if (v < 0) return { status:'REJECTED_PHYSICS', reason:'Отрицательная физическая длина', scales:{}, primary_mm:null };
+  const m = v * UNITS.length[u].to_SI;
+  return { status:'VERIFIED', reason:'В пределах физических норм', scales:{ 'мм':m*1000, 'см':m*100, 'м':m, 'км':m/1000, 'дюйм':m/0.0254, 'фут':m/0.3048, 'миля':m/1609.344, 'миля морск.':m/1852 }, primary_mm:m*1000 };
+}
+function verifyTemperature(v, u, matKey) {
+  let c = u === 'C' ? v : (u === 'K' ? v - 273.15 : (v - 32) * 5 / 9);
+  const k = c + 273.15, f = c * 9 / 5 + 32;
+  if (k < 0) return { status:'REJECTED_PHYSICS', reason:'Ниже абсолютного нуля (0 K)', scales:{'°C':c,'K':k,'°F':f}, primary_mm:null };
+  let status = 'VERIFIED', reason = 'В пределах физических норм';
+  if (matKey && MATERIALS[matKey]) {
+    const mat = MATERIALS[matKey];
+    if (c > mat.melt_C) { status = 'REJECTED_MATERIAL'; reason = 'Расплавление: ' + mat.name + ' плавится при ' + mat.melt_C + '°C'; }
+    else if (c > mat.melt_C * 0.85) { status = 'WARNING_HIGH'; reason = 'Близко к плавлению ' + mat.name + ' (' + mat.melt_C + '°C)'; }
+    if (mat.flammable_O2 && c > 400) { status = 'REJECTED_HAZARD'; reason = mat.name + ' — воспламенение в O₂ при высокой T'; }
+  }
+  return { status, reason, scales:{'°C':c,'K':k,'°F':f}, primary_mm:null };
+}
+function verifyVelocity(v, u) {
+  const ms = v * UNITS.velocity[u].to_SI;
+  if (Math.abs(ms) >= SPEED_OF_LIGHT) return { status:'REJECTED_PHYSICS', reason:'Превышена скорость света в вакууме', scales:{'м/с':ms}, primary_mm:null };
+  return { status:'VERIFIED', reason:'В пределах физических норм', scales:{ 'м/с':ms, 'км/ч':ms*3.6, 'км/с':ms/1000, 'миль/ч':ms/0.44704, 'узел':ms/0.514444, 'Мах':ms/340.29, '% от V1':ms/V_ORBITAL_V1*100 }, primary_mm:null };
+}
+function verifyPressure(v, u) {
+  if (v < 0) return { status:'REJECTED_PHYSICS', reason:'Отрицательное давление', scales:{}, primary_mm:null };
+  const pa = v * UNITS.pressure[u].to_SI;
+  return { status:'VERIFIED', reason:'В пределах физических норм', scales:{'Па':pa,'кПа':pa/1e3,'МПа':pa/1e6,'бар':pa/1e5,'атм':pa/101325,'psi':pa/6894.757}, primary_mm:null };
+}
+function verifyForce(v, u) {
+  const n = v * UNITS.force[u].to_SI;
+  return { status:'VERIFIED', reason:'В пределах физических норм', scales:{'Н':n,'кН':n/1000,'кгс':n/9.80665,'фунт-сила':n/4.44822}, primary_mm:null };
+}
+function verifyEnergy(v, u) {
+  if (v < 0) return { status:'REJECTED_PHYSICS', reason:'Отрицательная энергия', scales:{}, primary_mm:null };
+  const j = v * UNITS.energy[u].to_SI;
+  return { status:'VERIFIED', reason:'В пределах физических норм', scales:{'Дж':j,'кДж':j/1e3,'МДж':j/1e6,'кВт·ч':j/3.6e6,'эВ':j/1.602e-19}, primary_mm:null };
+}
+function verifyNumber(v) { return { status:'VERIFIED', reason:'Целое число — системы счисления', scales:{}, primary_mm:Math.round(v) }; }
+
+const state = { mode:'length', unit:'mm', material:'' };
+let lastVerifiedReport = null;
+
+function populateUnits() {
+  const sel = document.getElementById('input-unit'); sel.innerHTML = '';
+  for (const [k, v] of Object.entries(UNITS[state.mode])) {
+    const o = document.createElement('option'); o.value = k; o.textContent = v.name; sel.appendChild(o);
+  }
+  const defaults = { length:'mm', temperature:'C', velocity:'m/s', pressure:'bar', force:'N', energy:'J', number:'raw' };
+  state.unit = defaults[state.mode]; sel.value = state.unit;
+}
+function populateMaterials() {
+  const sel = document.getElementById('material-select');
+  sel.innerHTML = '<option value="">— не проверять —</option>';
+  for (const [k, m] of Object.entries(MATERIALS)) {
+    const o = document.createElement('option'); o.value = k; o.textContent = m.name + ' (T_пл=' + m.melt_C + '°C)'; sel.appendChild(o);
+  }
+}
+function fmt(v) {
+  if (v === null || v === undefined) return '—';
+  if (Math.abs(v) < 1e-10) return '0';
+  return (Math.abs(v) >= 1e9 || Math.abs(v) < 1e-4) ? v.toExponential(3) : v.toFixed(4);
+}
+function renderResults(r) {
+  const c = document.getElementById('results'); c.innerHTML = '';
+  for (const [k, v] of Object.entries(r.scales || {})) {
+    const row = document.createElement('div'); row.className = 'result-row';
+    row.innerHTML = '<span class="result-label">' + k + '</span><span class="result-value">' + fmt(v) + '</span>';
+    c.appendChild(row);
+  }
+}
+function renderNumSystems(r) {
+  const c = document.getElementById('num-systems'); c.innerHTML = '';
+  if (r.primary_mm === null || r.primary_mm === undefined) { c.innerHTML = '<div style="color:#555;text-align:center;">Неприменимо</div>'; return; }
+  const n = Math.round(r.primary_mm);
+  [['Base-10', n.toString(10)], ['Base-12', toBase(n, 12)], ['Base-16', '0x' + toBase(n, 16)], ['Base-2', toBase(n, 2)], ['Base-360', toBase360(n)]].forEach(([l, v]) => {
+    const row = document.createElement('div'); row.className = 'num-system';
+    row.innerHTML = '<span class="label">' + l + '</span><span class="value">' + v + '</span>'; c.appendChild(row);
+  });
+}
+function renderStamp(r) {
+  const c = document.getElementById('stamp-container'), rs = document.getElementById('stamp-reason'), expBtn = document.getElementById('export-ksk360');
+  let cls = 'stamp-verified', txt = '✓ ВЕРИФИЦИРОВАНО // 61ZERO-TRUTH-OK';
+  if (r.status.indexOf('REJECTED') >= 0) { cls = 'stamp-rejected'; txt = '✗ ОТКЛОНЕНО // ' + r.status; }
+  else if (r.status === 'WARNING_HIGH') { cls = 'stamp-warning'; txt = '⚠ ТРЕБУЕТ ПРОВЕРКИ // ВЫСОКАЯ T'; }
+  c.innerHTML = '<div class="stamp ' + cls + '">' + txt + '</div>'; rs.textContent = r.reason || '';
+  if (r.status === 'VERIFIED') { lastVerifiedReport = r; expBtn.style.display = 'block'; } else { lastVerifiedReport = null; expBtn.style.display = 'none'; }
+}
+function addHistory(r, str) {
+  const c = document.getElementById('history-list');
+  if (c.textContent.includes('Нажми Enter')) c.innerHTML = '';
+  const item = document.createElement('div');
+  item.className = 'history-item ' + (r.status.indexOf('REJECTED') >= 0 ? 'rejected' : (r.status === 'WARNING_HIGH' ? 'warning' : 'verified'));
+  item.innerHTML = '<div class="history-time">' + new Date().toLocaleTimeString('ru-RU') + '</div><div>' + str + ' → ' + r.status + '</div>';
+  c.insertBefore(item, c.firstChild);
+}
+function update() {
+  const v = parseFloat(document.getElementById('input-value').value);
+  if (isNaN(v)) return null;
+  const map = { length:()=>verifyLength(v,state.unit), temperature:()=>verifyTemperature(v,state.unit,state.material), velocity:()=>verifyVelocity(v,state.unit), pressure:()=>verifyPressure(v,state.unit), force:()=>verifyForce(v,state.unit), energy:()=>verifyEnergy(v,state.unit), number:()=>verifyNumber(v) };
+  const r = map[state.mode](); renderResults(r); renderNumSystems(r); renderStamp(r); return r;
+}
+
+document.getElementById('mode-selector').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('#mode-selector button').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active'); state.mode = e.target.dataset.mode; populateUnits();
+  document.getElementById('material-block').style.display = state.mode === 'temperature' ? 'block' : 'none';
+  const def = { length:18.92, temperature:580, velocity:2531.6, pressure:25, force:1000, energy:100, number:42 };
+  document.getElementById('input-value').value = def[state.mode]; update();
+});
+document.getElementById('input-unit').addEventListener('change', e => { state.unit = e.target.value; update(); });
+document.getElementById('material-select').addEventListener('change', e => { state.material = e.target.value; update(); });
+document.getElementById('input-value').addEventListener('input', update);
+document.getElementById('input-value').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const r = update(); if (r) addHistory(r, document.getElementById('input-value').value + ' ' + state.unit); }
+});
+document.getElementById('export-ksk360').addEventListener('click', function() {
+  if (!lastVerifiedReport) return;
+  const payload = { type:'KSK360_ADD_VERIFIED_SLOT', sector:'ИНЖЕНЕРИЯ // TECH-005', title:'61ZERO-TRUTH: ' + document.getElementById('input-value').value + ' ' + state.unit, stamp:'VERIFIED // 61ZERO-TRUTH-OK', scales:lastVerifiedReport.scales };
+  if (window.parent !== window) { window.parent.postMessage(payload, '*'); this.textContent = '✓ ПЕРЕДАНО В СФЕРУ KSK-360'; }
+  else { navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(payload, null, 2)); this.textContent = '✓ JSON-ПАСПОРТ СКОПИРОВАН ДЛЯ KSK-360'; }
+});
+(function() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.has('mode') && UNITS[p.get('mode')]) {
+    state.mode = p.get('mode');
+    document.querySelectorAll('#mode-selector button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+    populateUnits();
+    document.getElementById('material-block').style.display = state.mode === 'temperature' ? 'block' : 'none';
+    if (p.has('unit') && UNITS[state.mode][p.get('unit')]) { state.unit = p.get('unit'); document.getElementById('input-unit').value = state.unit; }
+    if (p.has('material') && MATERIALS[p.get('material')]) { state.material = p.get('material'); document.getElementById('material-select').value = state.material; }
+    if (p.has('value')) document.getElementById('input-value').value = p.get('value');
+  } else { populateUnits(); }
+  populateMaterials(); update();
+})();
+</script>
+</body>
+</html>
